@@ -1,5 +1,6 @@
 ﻿using Rinsen.Gelf.Internal;
 using System;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -92,12 +93,11 @@ namespace Rinsen.Gelf
 
         private static byte[] GetMessageId()
         {
-            var machineNameLength = Environment.MachineName.Length - 4;
-            var unixTime = DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString();
-            var unixTimeLength = unixTime.Length - 4;
-            var messageId = Environment.MachineName[machineNameLength..] + unixTime[unixTimeLength..];
-
-            return Encoding.UTF8.GetBytes(messageId);
+            // GELF chunk reassembly groups chunks by message id, so the id must be unique per message.
+            // The previous scheme (tail of machine name + tail of a millisecond timestamp) collided when
+            // two chunked messages were sent in the same millisecond and threw for machine names shorter
+            // than four characters; random bytes fix both.
+            return RandomNumberGenerator.GetBytes(GelfChunkHeader.MessageIdLength);
         }
 
         internal static class GelfChunkHeader

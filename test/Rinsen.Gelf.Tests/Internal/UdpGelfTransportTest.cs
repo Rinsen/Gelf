@@ -110,7 +110,7 @@ namespace Rinsen.Gelf.Tests.Internal
 
             foreach (var additionalField in additionalFields)
             {
-                propertiesToAssert.Add(additionalField.Key, new ExpectedProperty(additionalField.Value.ToString(), JsonValueKind.String));
+                propertiesToAssert.Add(additionalField.Key, new ExpectedProperty(additionalField.Value?.ToString() ?? string.Empty, JsonValueKind.String));
             }
 
             AssertProperties(data, propertiesToAssert);
@@ -170,7 +170,7 @@ namespace Rinsen.Gelf.Tests.Internal
             return additionalFields;
         }
 
-        private static void AssertProperties(JsonDocument data, Dictionary<string, ExpectedProperty> expectedProperties)
+        private static void AssertProperties(JsonDocument? data, Dictionary<string, ExpectedProperty> expectedProperties)
         {
             Assert.NotNull(data);
 

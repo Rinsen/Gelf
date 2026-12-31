@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/sample/">
+    <Project Path="sample/ConsoleSample/ConsoleSample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Rinsen.Gelf/Rinsen.Gelf.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Rinsen.Gelf.Tests/Rinsen.Gelf.Tests.csproj" />
+  </Folder>
+</Solution>

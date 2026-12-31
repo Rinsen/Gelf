@@ -38,7 +38,7 @@ namespace Rinsen.Gelf
         /// Seconds since UNIX epoch with optional decimal places for milliseconds; SHOULD be set by client library. Will be set to the current timestamp (now) by the server if absent.
         /// </summary>
         [JsonPropertyName("timestamp")]
-        public long Timestamp { get; set; } = DateTimeOffset.Now.ToUnixTimeSeconds();
+        public double Timestamp { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
 
         /// <summary>
         /// Level equal to the standard syslog levels; optional, default is 1 (ALERT).

@@ -1,12 +1,20 @@
-﻿using Microsoft.Extensions.Logging;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using Rinsen.Gelf.Internal;
 
 namespace Rinsen.Gelf
 {
     internal class GelfLogger : ILogger
     {
-        private string _categoryName;
+        /// <summary>
+        /// Guard against pathological (or maliciously constructed) exception chains with very deep or cyclic
+        /// inner exception graphs.
+        /// </summary>
+        private const int MaxExceptionDepth = 16;
+
+        private readonly string _categoryName;
         private readonly IGelfPayloadQueue _gelfPayloadQueue;
 
         public GelfLogger(string categoryName, IGelfPayloadQueue gelfPayloadQueue)
@@ -15,15 +23,23 @@ namespace Rinsen.Gelf
             _gelfPayloadQueue = gelfPayloadQueue;
         }
 
-        /// <inheritdoc/>>
+        /// <inheritdoc/>
         public bool IsEnabled(LogLevel logLevel)
         {
+            // Level filtering (SetMinimumLevel/AddFilter) is applied by the ILoggerFactory before this
+            // logger is called, so anything that reaches here has already passed the configured filters.
             return logLevel != LogLevel.None;
         }
 
-        /// <inheritdoc/>>
+        /// <inheritdoc/>
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
+            // Never route the library's own diagnostics back into the GELF queue (feedback loop).
+            if (GelfSelfLog.IsSuppressed)
+            {
+                return;
+            }
+
             var gelfPayload = new GelfPayload
             {
                 ShortMessage = formatter(state, exception),
@@ -48,9 +64,10 @@ namespace Rinsen.Gelf
             {
                 foreach (var keyValue in current.GetScopeKeyValuePairs())
                 {
-                    if (keyValue.Value is string)
+                    var value = ConvertStateValue(keyValue.Value);
+                    if (value != null)
                     {
-                        gelfPayload.AdditionalFields.TryAdd("_scope_" + keyValue.Key, keyValue.Value);
+                        gelfPayload.AdditionalFields.TryAdd(GelfFieldNames.Sanitize("_scope_" + keyValue.Key), value);
                     }
                 }
 
@@ -60,16 +77,33 @@ namespace Rinsen.Gelf
 
         private static void AddStateInformation<TState>(TState state, GelfPayload gelfPayload)
         {
-            if (state is IEnumerable<KeyValuePair<string, object>> keyValuePairs)
+            if (state is IEnumerable<KeyValuePair<string, object?>> keyValuePairs)
             {
                 foreach (var keyValue in keyValuePairs)
                 {
-                    if (keyValue.Value is string)
+                    var value = ConvertStateValue(keyValue.Value);
+                    if (value != null)
                     {
-                        gelfPayload.AdditionalFields.TryAdd("_state_" + keyValue.Key, keyValue.Value);
+                        gelfPayload.AdditionalFields.TryAdd(GelfFieldNames.Sanitize("_state_" + keyValue.Key), value);
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Converts a structured log value to something that can be stored as an additional field. Strings are kept
+        /// as-is; everything else is converted with the invariant culture so numbers and dates are deterministic
+        /// regardless of the host's culture settings.
+        /// </summary>
+        private static object? ConvertStateValue(object? value)
+        {
+            return value switch
+            {
+                null => null,
+                string _ => value,
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                _ => value.ToString()
+            };
         }
 
         private static void AddEventInformation(EventId eventId, GelfPayload gelfPayload)
@@ -84,50 +118,43 @@ namespace Rinsen.Gelf
             }
         }
 
-        private void AddExceptionInformation(Exception? exception, GelfPayload gelfPayload, int count = 0)
+        private static void AddExceptionInformation(Exception? exception, GelfPayload gelfPayload)
         {
-            if (exception != null)
-            {
-                gelfPayload.AdditionalFields.TryAdd($"_Exception_Message_{count}", exception.Message);
+            var current = exception;
+            var depth = 0;
 
-                if (exception.StackTrace is string)
+            while (current != null && depth < MaxExceptionDepth)
+            {
+                gelfPayload.AdditionalFields.TryAdd($"_Exception_Message_{depth}", current.Message);
+
+                if (current.StackTrace is string stackTrace)
                 {
-                    gelfPayload.AdditionalFields.TryAdd($"_Exception_StackTrace_{count}", exception.StackTrace);
+                    gelfPayload.AdditionalFields.TryAdd($"_Exception_StackTrace_{depth}", stackTrace);
                 }
 
-                count++;
-                AddExceptionInformation(exception.InnerException, gelfPayload, count);
+                current = current.InnerException;
+                depth++;
             }
         }
 
         private static GelfLogLevel GetGelfLogLevel(LogLevel logLevel)
         {
-            switch (logLevel)
+            return logLevel switch
             {
-                case LogLevel.Trace:
-                case LogLevel.Debug:
-                    return GelfLogLevel.Debug;
-                case LogLevel.Information:
-                    return GelfLogLevel.Information;
-                case LogLevel.Warning:
-                    return GelfLogLevel.Warning;
-                case LogLevel.Error:
-                    return GelfLogLevel.Error;
-                case LogLevel.Critical:
-                    return GelfLogLevel.Critical;
-                default:
-                    throw new Exception();
-            }
+                // LogLevel.None is filtered out by the factory before Log is called; if a caller forces one
+                // through anyway, treat it as the least severe level instead of throwing on the logging path.
+                LogLevel.None or LogLevel.Trace or LogLevel.Debug => GelfLogLevel.Debug,
+                LogLevel.Information => GelfLogLevel.Information,
+                LogLevel.Warning => GelfLogLevel.Warning,
+                LogLevel.Error => GelfLogLevel.Error,
+                LogLevel.Critical => GelfLogLevel.Critical,
+                _ => throw new NotSupportedException($"Unsupported log level '{logLevel}'.")
+            };
         }
 
-        /// <inheritdoc/>>
+        /// <inheritdoc/>
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull
         {
-            if (state == null)
-            {
-                throw new ArgumentNullException(nameof(state));
-            }
-
             return GelfLogScope.Push(_categoryName, state);
         }
     }
