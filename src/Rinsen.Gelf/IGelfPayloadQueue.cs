@@ -6,5 +6,6 @@ namespace Rinsen.Gelf
     {
         void AddLog(GelfPayload gelfPayload);
         void GetReportedGelfPayloads(List<GelfPayload> logItems);
+        long DroppedMessageCount { get; }
     }
 }

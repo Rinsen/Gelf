@@ -3,8 +3,6 @@ using Microsoft.Extensions.Logging;
 using Rinsen.Gelf;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -26,18 +24,19 @@ namespace ConsoleSample
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                _logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
+                // Structured values of any type are attached as additional fields.
+                _logger.LogInformation("Worker running at: {time}", DateTimeOffset.UtcNow);
 
-                _gelfPublisher.Send($"Hello from worker at: {DateTimeOffset.Now}", null, GelfLogLevel.Error, null);
+                _gelfPublisher.Send($"Hello from worker at: {DateTimeOffset.UtcNow}", null, GelfLogLevel.Error, null);
 
-                var additionalFields = new Dictionary<string, object>();
-
-                for (int i = 0; i < 100; i++)
+                var additionalFields = new Dictionary<string, object>
                 {
-                    additionalFields.Add($"_param{i}", $"valuevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevaluevalue{i}");
-                }
+                    { "_param0", new string('v', 4096) },
+                    { "_param1", 42 }
+                };
 
-                _gelfPublisher.Send($"Hello from worker with huge message at: {DateTimeOffset.Now}", null, GelfLogLevel.Error, additionalFields);
+                // Messages larger than 8192 bytes are chunked automatically for UDP.
+                _gelfPublisher.Send($"Hello from worker with huge message at: {DateTimeOffset.UtcNow}", null, GelfLogLevel.Error, additionalFields);
 
                 await Task.Delay(30000, stoppingToken);
             }

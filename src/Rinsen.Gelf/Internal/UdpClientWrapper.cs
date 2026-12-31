@@ -9,7 +9,7 @@ namespace Rinsen.Gelf.Internal
     {
         private readonly UdpClient _udpClient = new UdpClient();
         private bool _disposedValue;
-        private bool _initialized = false;
+        private volatile bool _initialized;
         private readonly object _lock = new();
         private readonly GelfOptions _gelfOptions;
 
