@@ -3,7 +3,7 @@
   <PropertyGroup>
 	<TargetFramework>net11.0</TargetFramework>
 	<Nullable>enable</Nullable>
-	<Version>0.0.9</Version>
+	<Version>0.0.10</Version>
 	<Title>Rinsen Gelf Logger</Title>
 	<Authors>Fredrik Rinsén</Authors>
 	<Description>Gelf logger for Microsoft.Extensions.Logging</Description>
@@ -12,7 +12,13 @@
 	<PackageTags>Rinsen GELF</PackageTags>
 	<RepositoryUrl>https://github.com/Rinsen/Gelf</RepositoryUrl>
 	<RepositoryType>git</RepositoryType>
+	<PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+	<ItemGroup>
+		<!-- Ship the repo-root README as the package readme (single source of truth, no duplication). -->
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
