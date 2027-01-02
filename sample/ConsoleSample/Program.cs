@@ -28,7 +28,7 @@ namespace ConsoleSample
                         // If it is missing, options validation fails fast at startup.
                         options.GelfServiceHostNameOrAddress = hostContext.Configuration["Gelf:ServiceHostNameOrAddress"] ?? string.Empty;
                         // 12201 is the conventional Graylog GELF UDP port (12202 is the TCP port).
-                        options.GelfServicePort = 12201;
+                        options.GelfServicePort = 12202;
                         options.GelfTransport = Rinsen.Gelf.GelfTransport.Udp;
                         options.ApplicationName = "ConsoleSample";
 
